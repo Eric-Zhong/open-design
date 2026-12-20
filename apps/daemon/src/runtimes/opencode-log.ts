@@ -8,11 +8,13 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { redactSecrets } from '../redact.js';
 import { classifyAgentServiceFailure, type AgentServiceFailureCode } from './auth.js';
 
 export interface OpenCodeServiceFailure {
-  code: AgentServiceFailureCode;
+  code: AgentServiceFailureCode | 'PROVIDER_PAYMENT_REQUIRED';
   message: string;
+  retryable: boolean;
   statusCode: number | null;
 }
 
@@ -84,6 +86,9 @@ export function readLatestOpenCodeLogTail(
 const SERVICE_ERROR_MESSAGE_RE =
   /usage limit|rate[ _-]?limit|quota|limit reached|insufficient|credit|balance|overloaded|unavailable|unauthor|authenticat|invalid[ _-]?(?:api[ _-]?)?key|api key|\/login|exhaust|too many requests/i;
 
+const HARD_QUOTA_MESSAGE_RE =
+  /\b(session limit|usage limit|limit reached|quota|billing (?:hard )?limit|insufficient[ _-]?(?:quota|credit|funds)|exceeded your current quota)\b/i;
+
 function pickServiceErrorMessage(line: string): string | null {
   const re = /"message":"((?:[^"\\]|\\.)*)"/g;
   let fallback: string | null = null;
@@ -102,15 +107,18 @@ function pickServiceErrorMessage(line: string): string | null {
   return fallback && SERVICE_ERROR_MESSAGE_RE.test(fallback) ? fallback : null;
 }
 
-function codeFromStatus(statusCode: number): AgentServiceFailureCode | null {
+function codeFromStatus(statusCode: number): OpenCodeServiceFailure['code'] | null {
+  if (statusCode === 402) return 'PROVIDER_PAYMENT_REQUIRED';
   if (statusCode === 401 || statusCode === 403) return 'AGENT_AUTH_REQUIRED';
   if (statusCode === 429) return 'RATE_LIMITED';
   if (statusCode >= 500 && statusCode <= 599) return 'UPSTREAM_UNAVAILABLE';
   return null;
 }
 
-function defaultMessageForCode(code: AgentServiceFailureCode): string {
+function defaultMessageForCode(code: OpenCodeServiceFailure['code']): string {
   switch (code) {
+    case 'PROVIDER_PAYMENT_REQUIRED':
+      return 'The model provider requires payment. Check your balance with the provider.';
     case 'AGENT_AUTH_REQUIRED':
       return 'OpenCode could not authenticate with the model provider.';
     case 'RATE_LIMITED':
@@ -147,12 +155,37 @@ export function extractOpenCodeServiceFailure(
   const statusCode = statusMatch ? Number(statusMatch[1]) : null;
   const message = pickServiceErrorMessage(line);
 
-  let code: AgentServiceFailureCode | null =
+  let code: OpenCodeServiceFailure['code'] | null =
     statusCode != null ? codeFromStatus(statusCode) : null;
   if (!code && message) code = classifyAgentServiceFailure(message);
   if (!code) return null;
+  const retryable = code === 'UPSTREAM_UNAVAILABLE' || (
+    code === 'RATE_LIMITED' && !HARD_QUOTA_MESSAGE_RE.test(message ?? '')
+  );
 
-  return { code, message: message || defaultMessageForCode(code), statusCode };
+  const detail = code === 'PROVIDER_PAYMENT_REQUIRED' && message
+    ? redactSecrets(message).slice(0, 300) : message;
+  return { code, message: detail || defaultMessageForCode(code), retryable, statusCode };
+}
+
+/** OpenCode emits APIError data as a structured error event when it exits directly. */
+export function readOpenCodePaymentFailure(raw: string): string | null {
+  try {
+    const data = JSON.parse(raw)?.error?.data;
+    if (data?.statusCode !== 402) return null;
+    let response;
+    try {
+      response = JSON.parse(data.responseBody);
+    } catch {
+      response = null;
+    }
+    const message = [response?.error?.message, response?.message, data.message]
+      .find((value): value is string => typeof value === 'string' && !!value.trim());
+    return message ? redactSecrets(message).trim().slice(0, 300)
+      : defaultMessageForCode('PROVIDER_PAYMENT_REQUIRED');
+  } catch {
+    return null;
+  }
 }
 
 // Convenience for the run close handler / inactivity watchdog: resolve the

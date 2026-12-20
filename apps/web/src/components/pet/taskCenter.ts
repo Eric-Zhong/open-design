@@ -1,4 +1,5 @@
 import type { ChatRunStatusResponse } from '@open-design/contracts';
+import { terminalRunDisplayStatus } from '../../state/projectRunStatus';
 import type { Project } from '../../types';
 import type { PetRecentTaskSummary, PetTaskCenter, PetTaskSummary } from './PetOverlay';
 
@@ -28,10 +29,14 @@ export function buildPetTaskCenter(
     if (TERMINAL_STATUSES.has(run.status)) {
       const prev = recentByProject.get(run.projectId);
       if (prev && prev.updatedAt >= run.updatedAt) continue;
+      // The run record alone names the outcome, the same rule the sidebar uses
+      // (`terminalRunDisplayStatus`): unfinished todos no longer turn a
+      // delivered run into `incomplete` (P0-24).
+      const status: PetRecentTaskSummary['status'] = terminalRunDisplayStatus(run);
       recentByProject.set(run.projectId, {
         projectId: run.projectId,
         projectName: project.name,
-        status: run.status as PetRecentTaskSummary['status'],
+        status,
         updatedAt: run.updatedAt,
       });
     }

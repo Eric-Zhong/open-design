@@ -1,3 +1,4 @@
+import { lockWebModalScroll } from './modal-scroll-lock';
 import {
   useCallback,
   useEffect,
@@ -262,7 +263,7 @@ interface ConnectorsBrowserProps {
    *  (SettingsDialog uses the settings page family instead), no event
    *  is fired. */
   onConnectorsTabClick?: (
-    element: 'provider_chip' | 'search_connectors',
+    element: 'provider_chip' | 'search_connectors' | 'gate_card',
   ) => void;
   /** Analytics hook for the per-connector authorization result. The
    *  daemon emits its own server-side telemetry but the click→outcome
@@ -873,7 +874,7 @@ export function ConnectorsBrowser({
           </div>
           <div className="toolbar-search connectors-search">
             <span className="search-icon" aria-hidden>
-              <Icon name="search" size={13} />
+              <Icon name="search" size={14} />
             </span>
             <input
               ref={searchInputRef}
@@ -908,7 +909,7 @@ export function ConnectorsBrowser({
                 }}
                 data-testid="connectors-search-clear"
               >
-                <Icon name="close" size={12} />
+                <Icon name="close" size={14} />
               </button>
             ) : null}
           </div>
@@ -934,7 +935,7 @@ export function ConnectorsBrowser({
                 title={t('connectors.openDetailsAria', { name: alert.connectorName })}
                 onClick={() => openConnectorDetails(alert.connectorId)}
               >
-                <Icon name="external-link" size={12} />
+                <Icon name="external-link" size={14} />
               </button>
             </div>
           ))}
@@ -1004,13 +1005,23 @@ export function ConnectorsBrowser({
               aria-label={t('connectors.gateTitle')}
               data-testid="connector-gate"
             >
-              <div className="connector-gate-card">
+              <a
+                className="connector-gate-card"
+                href="https://app.composio.dev"
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => onConnectorsTabClick?.('gate_card')}
+              >
                 <div className="connector-gate-icon" aria-hidden>
                   <Icon name="settings" size={20} />
                 </div>
                 <h3 className="connector-gate-title">{t('connectors.gateTitle')}</h3>
                 <p className="connector-gate-body">{t('connectors.gateBody')}</p>
-              </div>
+                <span className="connector-gate-cta">
+                  {t('settings.connectorsGetApiKey')}
+                  <Icon name="external-link" size={14} />
+                </span>
+              </a>
             </div>
           ) : null}
         </div>
@@ -1189,7 +1200,7 @@ function ConnectorCard({
                 onDisconnect(connector.id);
               }}
             >
-              <Icon name={isDisconnecting ? 'spinner' : 'close'} size={12} />
+              <Icon name={isDisconnecting ? 'spinner' : 'close'} size={14} />
             </button>
           ) : (
             <button
@@ -1207,7 +1218,7 @@ function ConnectorCard({
                 onConnect(connector.id);
               }}
             >
-              <Icon name={isConnecting || isAuthorizationPending ? 'spinner' : 'plus'} size={12} />
+              <Icon name={isConnecting || isAuthorizationPending ? 'spinner' : 'plus'} size={14} />
             </button>
           )}
           {isAuthorizationPending ? (
@@ -1223,7 +1234,7 @@ function ConnectorCard({
                 onCancelAuthorization(connector.id);
               }}
             >
-              <Icon name="close" size={12} />
+              <Icon name="close" size={14} />
             </button>
           ) : null}
           {connector.status === 'error' || connector.status === 'disabled' ? (
@@ -1343,11 +1354,10 @@ function ConnectorDetailDrawer({
     }
     document.addEventListener('keydown', onKey);
     closeBtnRef.current?.focus();
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseScrollLock = lockWebModalScroll();
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
     };
   }, [onClose]);
 
@@ -1447,7 +1457,7 @@ function ConnectorDetailDrawer({
                   aria-busy={isDisconnecting || undefined}
                   onClick={() => onDisconnect(connector.id)}
                 >
-                  {isDisconnecting ? <Icon name="spinner" size={12} /> : null}
+                  {isDisconnecting ? <Icon name="spinner" size={14} /> : null}
                   <span>{t('connectors.disconnect')}</span>
                 </button>
               ) : null}
@@ -1485,7 +1495,7 @@ function ConnectorDetailDrawer({
               {t('connectors.toolsSection')} <span className="connector-drawer-count">{toolCount}</span>
             </h3>
             {isLoadingTools ? (
-              <p className="connector-drawer-empty"><Icon name="spinner" size={12} /> {t('connectors.toolsLoading')}</p>
+              <p className="connector-drawer-empty"><Icon name="spinner" size={14} /> {t('connectors.toolsLoading')}</p>
             ) : toolDetailsUnavailable ? (
               <p className="connector-drawer-empty">{t('connectors.toolDetailsUnavailable', { n: toolCount })}</p>
             ) : actualToolCount === 0 ? (
@@ -1518,7 +1528,7 @@ function ConnectorDetailDrawer({
                     disabled={toolsPreviewLoading}
                     onClick={() => onLoadMoreTools(connector.id, connector.toolsNextCursor!)}
                   >
-                    {toolsPreviewLoading ? <Icon name="spinner" size={12} /> : null}
+                    {toolsPreviewLoading ? <Icon name="spinner" size={14} /> : null}
                     <span>{t('connectors.loadMoreTools')}</span>
                   </button>
                 ) : null}
@@ -1536,7 +1546,7 @@ function ConnectorDetailDrawer({
               aria-busy={isConnecting || isAuthorizationPending || undefined}
               onClick={() => onConnect(connector.id)}
             >
-              {isConnecting || isAuthorizationPending ? <Icon name="spinner" size={12} /> : null}
+              {isConnecting || isAuthorizationPending ? <Icon name="spinner" size={14} /> : null}
               <span>{isAuthorizationPending ? t('connectors.authorizationPending') : t('connectors.connect')}</span>
             </button>
             {isAuthorizationPending ? (

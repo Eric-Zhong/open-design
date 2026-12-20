@@ -3,6 +3,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../../src/components/home-hero/PlaceholderCarousel', () => ({
+  PlaceholderCarousel: () => null,
+}));
+
 import { HomeView } from '../../src/components/HomeView';
 import { isOpenDesignHostAvailable, pickHostWorkingDir } from '@open-design/host';
 import { openFolderDialog } from '../../src/providers/registry';
@@ -37,7 +41,6 @@ function renderHome() {
       projects={[]}
       onSubmit={() => undefined}
       onOpenProject={() => undefined}
-      onViewAllProjects={() => undefined}
     />,
   );
 }
@@ -67,11 +70,34 @@ describe('HomeView working-dir picker host fallback', () => {
 
     renderHome();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Choose folder' }));
+    fireEvent.click(screen.getByTestId('working-dir-trigger'));
+    fireEvent.click(screen.getByTestId('working-dir-pick'));
 
     await waitFor(() => {
       expect(screen.getByText(/Couldn't open the folder picker/i)).toBeTruthy();
     });
+    // A host build without the picker can only be fixed by updating.
+    expect(screen.getByText(/Please update OpenDesign and try again\./)).toBeTruthy();
+    expect(mockedOpenFolderDialog).not.toHaveBeenCalled();
+  });
+
+  it('asks the user to retry, not update, when the host pick ran but the handshake failed', async () => {
+    mockedIsHostAvailable.mockReturnValue(true);
+    mockedPickHostWorkingDir.mockResolvedValue({
+      ok: false,
+      reason: 'desktop auth handshake with the daemon failed; please retry',
+    });
+
+    renderHome();
+
+    fireEvent.click(screen.getByTestId('working-dir-trigger'));
+    fireEvent.click(screen.getByTestId('working-dir-pick'));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Couldn't open the folder picker/i)).toBeTruthy();
+    });
+    expect(screen.getByText(/\. Please try again\./)).toBeTruthy();
+    expect(screen.queryByText(/Please update OpenDesign/)).toBeNull();
     expect(mockedOpenFolderDialog).not.toHaveBeenCalled();
   });
 
@@ -83,7 +109,8 @@ describe('HomeView working-dir picker host fallback', () => {
 
     renderHome();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Choose folder' }));
+    fireEvent.click(screen.getByTestId('working-dir-trigger'));
+    fireEvent.click(screen.getByTestId('working-dir-pick'));
 
     await waitFor(() => {
       expect(mockedOpenFolderDialog).toHaveBeenCalledTimes(1);
@@ -98,7 +125,8 @@ describe('HomeView working-dir picker host fallback', () => {
 
     renderHome();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Choose folder' }));
+    fireEvent.click(screen.getByTestId('working-dir-trigger'));
+    fireEvent.click(screen.getByTestId('working-dir-pick'));
 
     await waitFor(() => {
       expect(mockedPickHostWorkingDir).toHaveBeenCalledTimes(1);

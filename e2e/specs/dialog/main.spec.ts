@@ -14,7 +14,7 @@ import {
 import { requestJson, requestText } from '@/vitest/http';
 import { listMessages, saveMessage } from '@/vitest/messages';
 import { startRun, readRunEvents, waitForRunStatus } from '@/vitest/runs';
-import { createSmokeSuite } from '@/vitest/smoke-suite';
+import { createSmokeSuite } from '@/vitest/suite';
 
 const GENERATED_FILE = 'real-daemon-smoke.html';
 const GENERATED_HEADING = 'Real Daemon Smoke';
@@ -201,6 +201,9 @@ describe('dialog main spec', () => {
         },
         status,
       });
+    }, {
+      // This fixture emits generic artifact output, not OD Next protocol blocks.
+      env: { OD_NEXT_STRATEGY_ROLLOUT: 'off' },
     });
   }, 180_000);
 });

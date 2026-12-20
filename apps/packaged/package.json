@@ -1,6 +1,6 @@
 {
   "name": "@open-design/packaged",
-  "version": "0.10.0",
+  "version": "0.27.4",
   "private": true,
   "type": "module",
   "main": "./dist/index.mjs",
@@ -24,18 +24,21 @@
     "typecheck": "pnpm --filter @open-design/desktop build && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tests.json --noEmit"
   },
   "dependencies": {
+    "@open-design/contracts": "workspace:*",
     "@open-design/daemon": "workspace:*",
     "@open-design/desktop": "workspace:*",
+    "@open-design/launcher-proto": "workspace:*",
     "@open-design/platform": "workspace:*",
+    "@open-design/release": "workspace:*",
     "@open-design/sidecar": "workspace:*",
     "@open-design/sidecar-proto": "workspace:*",
     "@open-design/web": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.12.2",
+    "@typescript/native": "npm:typescript@7.0.2",
     "electron": "41.3.0",
     "esbuild": "0.28.0",
-    "typescript": "6.0.3",
     "vitest": "4.1.6"
   },
   "engines": {

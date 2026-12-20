@@ -8,19 +8,16 @@ import { writeFakeAgyBin } from '@/antigravity';
 import { createAntigravityProject, putAntigravityAppConfig } from '@/vitest/antigravity';
 import { listMessages } from '@/vitest/messages';
 import { readRunEvents, startRun, waitForRunTerminal } from '@/vitest/runs';
-import { createSmokeSuite } from '@/vitest/smoke-suite';
+import { createSmokeSuite } from '@/vitest/suite';
 
 describe('Antigravity error convergence', () => {
-  test('marks the run and assistant message as failed with AGENT_AUTH_REQUIRED when agy print mode hits OAuth auth flow', { timeout: 180_000 }, async () => {
+  test('marks the run and assistant message as failed with AGENT_AUTH_REQUIRED when headless agy reports it is signed out', { timeout: 180_000 }, async () => {
     const suite = await createSmokeSuite('antigravity-auth-error-convergence');
     const fakeAgy = await writeFakeAgyBin(
       join(suite.scratchDir, 'fake-antigravity-auth'),
       { mode: 'auth-required' },
     );
-    const previousPath = process.env.PATH;
-    process.env.PATH = `${dirname(fakeAgy)}:${previousPath ?? ''}`;
-
-    try {
+    await suite.with.pathEntry(dirname(fakeAgy), async () => {
       await suite.with.toolsDev(async ({ webUrl }) => {
         await putAntigravityAppConfig(webUrl);
 
@@ -50,22 +47,16 @@ describe('Antigravity error convergence', () => {
         const assistant = messages.find((message) => message.id === assistantMessageId);
         expect(assistant?.runStatus).toBe('failed');
       });
-    } finally {
-      if (previousPath === undefined) delete process.env.PATH;
-      else process.env.PATH = previousPath;
-    }
+    });
   });
 
-  test('marks the run and assistant message as failed with RATE_LIMITED when agy log file records quota exhaustion', { timeout: 180_000 }, async () => {
+  test('marks the run and assistant message as failed with RATE_LIMITED when headless agy reports quota exhaustion', { timeout: 180_000 }, async () => {
     const suite = await createSmokeSuite('antigravity-rate-limited-convergence');
     const fakeAgy = await writeFakeAgyBin(
       join(suite.scratchDir, 'fake-antigravity-rate-limited'),
       { mode: 'rate-limited' },
     );
-    const previousPath = process.env.PATH;
-    process.env.PATH = `${dirname(fakeAgy)}:${previousPath ?? ''}`;
-
-    try {
+    await suite.with.pathEntry(dirname(fakeAgy), async () => {
       await suite.with.toolsDev(async ({ webUrl }) => {
         await putAntigravityAppConfig(webUrl);
 
@@ -95,9 +86,6 @@ describe('Antigravity error convergence', () => {
         const assistant = messages.find((message) => message.id === assistantMessageId);
         expect(assistant?.runStatus).toBe('failed');
       });
-    } finally {
-      if (previousPath === undefined) delete process.env.PATH;
-      else process.env.PATH = previousPath;
-    }
+    });
   });
 });
